@@ -1,0 +1,21 @@
+NAME
+  VTKGPU::POC
+LIBRARY_NAME
+  vtkGPUPOC
+SPDX_LICENSE_IDENTIFIER
+  BSD-3-Clause
+SPDX_COPYRIGHT_TEXT
+  Copyright (c) Alexy Pellegrini
+DEPENDS
+  VTK::CommonCore
+  VTK::CommonExecutionModel
+  VTK::CommonDataModel
+  VTK::RenderingCore
+  VTK::RenderingUI
+  VTK::FiltersGeneral
+  VTK::FiltersSources
+TEST_DEPENDS
+  VTK::TestingCore
+#IMPLEMENTABLE
+IMPLEMENTS
+  VTK::RenderingCore

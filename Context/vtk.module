@@ -1,0 +1,14 @@
+NAME
+  VTKVulkan::Context
+LIBRARY_NAME
+  vtkVulkanContext
+SPDX_LICENSE_IDENTIFIER
+  BSD-3-Clause
+SPDX_COPYRIGHT_TEXT
+  Copyright (c) Alexy Pellegrini
+DEPENDS
+  VTK::CommonCore
+PRIVATE_DEPENDS
+  VTKVulkan::ContextPrivate
+TEST_DEPENDS
+  VTK::TestingCore

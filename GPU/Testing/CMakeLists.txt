@@ -1,0 +1,13 @@
+vtk_add_test_cxx(vtkGPUCxxTests tests
+    TestGPU.cxx,NO_VALID
+)
+
+vtk_test_cxx_executable(vtkGPUCxxTests tests)
+
+
+# On Windows, add vtk binary directory to the paths so tests can run correctly
+if(WIN32)
+    set_tests_properties(VTKGPU::POCCxx-TestGPU PROPERTIES ENVIRONMENT_MODIFICATION
+        "PATH=path_list_append:$<TARGET_FILE_DIR:VTK::CommonCore>"
+    )
+endif()
