@@ -2,8 +2,6 @@
 // SPDX-License-Identifier: BSD-3-Clause
 
 #include <vtkSmartPointer.h>
-#include <vtkGPUContext.h>
-#include <vtkGPUBuffer.h>
 
 #include <vtkHardwareWindow.h>
 #include <vtkRenderWindowInteractor.h>
@@ -28,17 +26,12 @@
 #include <vtkPointData.h>
 
 #include <vtkGPURenderWindow.h>
+#include <vtkRHIVulkanRegistration.h>
+#include <vtkRHIDevice.h>
 
 #include <iostream>
 
-class vtkGPUDataObject : public vtkObject
-{
-public:
 
-
-private:
-
-};
 
 class vtkGPUExecutive : public vtkStreamingDemandDrivenPipeline
 {
@@ -96,7 +89,7 @@ public:
       return Superclass::ProcessRequest(request, inInfo, outInfo);
     }
 
-    void SetGPUContext(vtkGPUContext* context)
+    void SetRHIDevice(vtkRHIDevice* context)
     {
         this->Context = context;
     }
@@ -139,7 +132,7 @@ protected:
     }
 
 private:
-    vtkSmartPointer<vtkGPUContext> Context{};
+    vtkSmartPointer<vtkRHIDevice> Context{};
     vtkSmartPointer<vtkInformation> ContextRequest{};
 };
 
@@ -162,12 +155,12 @@ public:
         this->Superclass::PrintSelf(os, indent.GetNextIndent());
     }
 
-    vtkGPUContext* GetGPUContext() const
+    vtkRHIDevice* GetRHIDevice() const
     {
         return this->GPUContext;
     }
 
-    virtual bool UpdateWithGPUContext(vtkGPUContext* context)
+    virtual bool UpdateWithRHIDevice(vtkRHIDevice* context)
     {
         int port = -1;
         if(this->GetNumberOfOutputPorts())
@@ -175,10 +168,10 @@ public:
             port = 0;
         }
 
-        return this->UpdateWithGPUContext(context, port);
+        return this->UpdateWithRHIDevice(context, port);
     }
 
-    virtual bool UpdateWithGPUContext(vtkGPUContext* context, int port)
+    virtual bool UpdateWithRHIDevice(vtkRHIDevice* context, int port)
     {
         return this->GetExecutive()->Update(port);
     }
@@ -222,11 +215,11 @@ private:
     {
       vtkLog(TRACE, "vtkGPUAlgorithm::RequestAquireGPUContext");
       this->GPUContext =
-        vtkGPUContext::SafeDownCast(request->Get(vtkGPUExecutive::GPU_CONTEXT_KEY()));
+        vtkRHIDevice::SafeDownCast(request->Get(vtkGPUExecutive::GPU_CONTEXT_KEY()));
       return 1;
     }
 
-    vtkSmartPointer<vtkGPUContext> GPUContext{};
+    vtkSmartPointer<vtkRHIDevice> GPUContext{};
 };
 vtkStandardNewMacro(vtkGPUAlgorithm)
 
@@ -234,7 +227,7 @@ vtkStandardNewMacro(vtkGPUAlgorithm)
 int TestGPU(int, char*[])
 {
     /*
-    vtkNew<vtkGPUContext> context;
+    vtkNew<vtkRHIDevice> context;
 
 
     vtkNew<vtkSphereSource> source;
@@ -252,7 +245,7 @@ int TestGPU(int, char*[])
     vtkLogger::SetStderrVerbosity(vtkLogger::VERBOSITY_TRACE);
     vtkNew<vtkGPUAlgorithm> algo;
     //algo->SetInputConnection(source->GetOutputPort());
-    algo->UpdateWithGPUContext(context);
+    algo->UpdateWithRHIDevice(context);
     algo->PrintSelf(std::cout, vtkIndent{});
     */
     vtkNew<vtkGPURenderWindow> window;

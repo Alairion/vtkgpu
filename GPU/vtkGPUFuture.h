@@ -3,24 +3,18 @@
 #ifndef vtkGPUFuture_h
 #define vtkGPUFuture_h
 
+#include "vtkGPUPOCModule.h"
 #include "vtkObjectBase.h"
-#include "vtkGPUPOCModule.h" // For export macro
 #include "vtkSetGet.h"
-#include "vtkVariant.h"
+#include "vtkSmartPointer.h"
 
-#include <future>
-#include <variant>
-#include <tephra/synchronization.hpp>
+#include <cstdint>
 
 VTK_ABI_NAMESPACE_BEGIN
 
-class vtkGPUContext;
-class vtkDataObject;
+class vtkRHIDevice;
+class vtkRHITimelineSemaphore;
 
-/**
- * @class vtkGPUFuture
- * @brief None.
- */
 class VTKGPUPOC_EXPORT vtkGPUFuture final : public vtkObjectBase
 {
 public:
@@ -37,12 +31,11 @@ public:
         DataObject,
     };
 
-    void AllocatedFrom(vtkGPUContext* context);
+    void Initialize(vtkRHIDevice* device);
 
-    vtkGPUContext* Context{};
-    tph::semaphore Semaphore{};
+    vtkRHIDevice* Device{};
+    vtkSmartPointer<vtkRHITimelineSemaphore> Semaphore;
     std::uint64_t Epoch{};
-    //std::variant<vtkSmartPointer<vtkDataObject>, std::uint64_t, std::int64_t, float, double> Result;
 
 protected:
     vtkGPUFuture();

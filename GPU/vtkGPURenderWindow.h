@@ -3,28 +3,26 @@
 #ifndef vtkGPURenderWindow_h
 #define vtkGPURenderWindow_h
 
+#include "vtkGPUPOCModule.h"
 #include "vtkRenderWindow.h"
-#include "vtkGPUPOCModule.h" // For export macro
-
-#include <tephra/surface.hpp>
+#include "vtkSmartPointer.h"
 
 VTK_ABI_NAMESPACE_BEGIN
 
-class vtkGPUContext;
-class vtkDataObject;
+class vtkRHIInstance;
+class vtkRHIDevice;
+class vtkRHISurface;
+class vtkRHISwapchain;
+class vtkRHIRenderTarget;
+class vtkRHICommandPool;
+class vtkRHICommandBuffer;
+class vtkRHITimelineSemaphore;
 
-/**
- * @class vtkGPURenderWindow
- * @brief None.
- */
 class VTKGPUPOC_EXPORT vtkGPURenderWindow : public vtkRenderWindow
 {
 public:
     vtkTypeMacro(vtkGPURenderWindow, vtkRenderWindow);
     static vtkGPURenderWindow* New();
-
-    void SetGPUContext(vtkGPUContext* context);
-    vtkGPUContext* GetGPUContext() const;
 
     void Initialize() override;
     void Finalize() override;
@@ -36,6 +34,10 @@ public:
     void StereoMidpoint() override;
     void Frame() override;
 
+    vtkRHIInstance* GetRHIInstance() const;
+    vtkRHIDevice* GetRHIDevice() const;
+    vtkRHISwapchain* GetSwapchain() const;
+
 protected:
     vtkGPURenderWindow();
     ~vtkGPURenderWindow() override;
@@ -45,9 +47,21 @@ private:
     void operator=(const vtkGPURenderWindow&) = delete;
 
     void CreateSurface();
+    void CreateSwapchainResources();
+    void RecreateSwapchain();
 
-    vtkSmartPointer<vtkGPUContext> Context;
-    tph::surface Surface{};
+    vtkSmartPointer<vtkRHIInstance> Instance;
+    vtkSmartPointer<vtkRHIDevice> Device;
+    vtkSmartPointer<vtkRHISurface> Surface;
+    vtkSmartPointer<vtkRHISwapchain> Swapchain;
+    vtkSmartPointer<vtkRHIRenderTarget> RenderTarget;
+    vtkSmartPointer<vtkRHICommandPool> CommandPool;
+    vtkSmartPointer<vtkRHICommandBuffer> CommandBuffer;
+    vtkSmartPointer<vtkRHITimelineSemaphore> ImageAvailable;
+    vtkSmartPointer<vtkRHITimelineSemaphore> FrameSemaphore;
+    std::uint64_t ImageAvailableValue{};
+    std::uint64_t FrameValue{};
+    bool FirstFrame{ true };
 };
 
 VTK_ABI_NAMESPACE_END

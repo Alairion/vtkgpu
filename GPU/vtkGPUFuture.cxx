@@ -2,19 +2,18 @@
 // SPDX-License-Identifier: BSD-3-Clause
 #include "vtkGPUFuture.h"
 
-#include "vtkGPUContext.h"
+#include "vtkRHIDevice.h"
+#include "vtkRHITimelineSemaphore.h"
 #include "vtkObjectFactory.h"
 
 vtkStandardNewMacro(vtkGPUFuture)
 
-vtkGPUFuture::vtkGPUFuture()
-{
-}
-
+vtkGPUFuture::vtkGPUFuture() = default;
 vtkGPUFuture::~vtkGPUFuture() = default;
 
-void vtkGPUFuture::AllocatedFrom(vtkGPUContext* context)
+void vtkGPUFuture::Initialize(vtkRHIDevice* device)
 {
-    this->Context = context;
-    this->Semaphore = tph::semaphore{context->Device};
+    this->Device = device;
+    auto* semaphore = device ? device->CreateTimelineSemaphore() : nullptr;
+    this->Semaphore = vtk::TakeSmartPointer(semaphore);
 }

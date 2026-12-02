@@ -45,8 +45,7 @@ vtk_object_factory_configure(
 vtk_module_add_module(VTKGPU::POC
   CLASSES
   	vtkGPUActor
-  	vtkGPUBuffer
-	vtkGPUContext
+	vtkGPUDataModel
 	vtkGPUFuture
 	vtkGPULight
 	vtkGPUPolyDataMapper
@@ -58,7 +57,7 @@ vtk_module_add_module(VTKGPU::POC
 	${vtk_object_factory_header}
 )
 
-vtk_module_link(VTKGPU::POC PUBLIC Tephra) # XXX: Private or replaced
+vtk_module_link(VTKGPU::POC PUBLIC VTKGPU::RHI)
 
 compile_slang_module(${CMAKE_CURRENT_SOURCE_DIR}/shaders/vtk.slang ${CMAKE_CURRENT_BINARY_DIR}/vtk.slang-module)
 compile_slang_shader(${CMAKE_CURRENT_SOURCE_DIR}/shaders/test.slang ${CMAKE_CURRENT_BINARY_DIR}/test.spirv glsl_450 spirv computeMain)

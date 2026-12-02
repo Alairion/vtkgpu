@@ -4,6 +4,7 @@ vtk_add_test_cxx(vtkGPUCxxTests tests
 
 vtk_test_cxx_executable(vtkGPUCxxTests tests)
 
+target_link_libraries(vtkGPUCxxTests PRIVATE vtkRHIVulkan)
 
 # On Windows, add vtk binary directory to the paths so tests can run correctly
 if(WIN32)

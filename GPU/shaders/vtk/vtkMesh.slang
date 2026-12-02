@@ -31,6 +31,21 @@ public struct vtkDataArray
     {
         (((T *)addr)[index]) = value;
     }
+
+    public vtkDataTypes getValueType()
+    {
+        return value_type;
+    }
+
+    public uint getNumberOfComponents()
+    {
+        return tuple_size;
+    }
+
+    public uint getNumberOfTuples()
+    {
+        return tuple_count;
+    }
 };
 
 public static const uint VTK_LINE = 3;
@@ -40,7 +55,6 @@ public static const uint VTK_HEXAHEDRON = 12;
 
 public struct vtkCellArray
 {
-    // Slang maps these naturally to Buffer Device Addresses
     public uint numCells;
     public uint *offsets;
     public uint *connectivity;
