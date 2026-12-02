@@ -119,6 +119,10 @@ std::string_view extension_name(device_extension extension)
     {
     case device_extension::swapchain:
         return "VK_KHR_swapchain";
+    case device_extension::push_descriptor:
+        return "VK_KHR_push_descriptor";
+    case device_extension::mesh_shader:
+        return "VK_EXT_mesh_shader";
     default:
         throw std::runtime_error{"Unknown extension given to extension_name"};
     }
@@ -519,7 +523,77 @@ device::device(application& app, const physical_device& phydev, std::span<const 
 
     const VkPhysicalDeviceFeatures features = parse_enabled_features(enabled_features);
 
-    m_device = vulkan::device{app.context(), m_physical_device, layer_names, extension_names, queues, features};
+    VkPhysicalDeviceVulkan12Features supported_1_2{};
+    supported_1_2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES;
+    VkPhysicalDeviceVulkan13Features supported_1_3{};
+    supported_1_3.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES;
+    supported_1_3.pNext = &supported_1_2;
+    VkPhysicalDeviceFeatures2 supported_features{};
+    supported_features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
+    supported_features.pNext = &supported_1_3;
+    app->vkGetPhysicalDeviceFeatures2(m_physical_device, &supported_features);
+
+    const auto enable = [](bool requested, VkBool32 supported)
+    {
+        return static_cast<VkBool32>(requested && supported == VK_TRUE);
+    };
+
+    VkPhysicalDeviceVulkan12Features features_1_2{};
+    features_1_2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES;
+    features_1_2.timelineSemaphore =
+        enable(enabled_features.vulkan_1_2.timeline_semaphore, supported_1_2.timelineSemaphore);
+    features_1_2.bufferDeviceAddress =
+        enable(enabled_features.vulkan_1_2.buffer_device_address, supported_1_2.bufferDeviceAddress);
+    features_1_2.drawIndirectCount =
+        enable(enabled_features.vulkan_1_2.draw_indirect_count, supported_1_2.drawIndirectCount);
+    features_1_2.descriptorIndexing =
+        enable(enabled_features.vulkan_1_2.descriptor_indexing, supported_1_2.descriptorIndexing);
+    features_1_2.shaderUniformBufferArrayNonUniformIndexing = enable(
+        enabled_features.vulkan_1_2.shader_uniform_buffer_array_non_uniform_indexing,
+        supported_1_2.shaderUniformBufferArrayNonUniformIndexing);
+    features_1_2.shaderSampledImageArrayNonUniformIndexing = enable(
+        enabled_features.vulkan_1_2.shader_sampled_image_array_non_uniform_indexing,
+        supported_1_2.shaderSampledImageArrayNonUniformIndexing);
+    features_1_2.shaderStorageBufferArrayNonUniformIndexing = enable(
+        enabled_features.vulkan_1_2.shader_storage_buffer_array_non_uniform_indexing,
+        supported_1_2.shaderStorageBufferArrayNonUniformIndexing);
+    features_1_2.shaderStorageImageArrayNonUniformIndexing = enable(
+        enabled_features.vulkan_1_2.shader_storage_image_array_non_uniform_indexing,
+        supported_1_2.shaderStorageImageArrayNonUniformIndexing);
+    features_1_2.runtimeDescriptorArray =
+        enable(enabled_features.vulkan_1_2.runtime_descriptor_array, supported_1_2.runtimeDescriptorArray);
+    features_1_2.descriptorBindingSampledImageUpdateAfterBind = enable(
+        enabled_features.vulkan_1_2.descriptor_binding_sampled_image_update_after_bind,
+        supported_1_2.descriptorBindingSampledImageUpdateAfterBind);
+    features_1_2.descriptorBindingStorageImageUpdateAfterBind = enable(
+        enabled_features.vulkan_1_2.descriptor_binding_storage_image_update_after_bind,
+        supported_1_2.descriptorBindingStorageImageUpdateAfterBind);
+    features_1_2.descriptorBindingStorageBufferUpdateAfterBind = enable(
+        enabled_features.vulkan_1_2.descriptor_binding_storage_buffer_update_after_bind,
+        supported_1_2.descriptorBindingStorageBufferUpdateAfterBind);
+    features_1_2.descriptorBindingUniformBufferUpdateAfterBind = enable(
+        enabled_features.vulkan_1_2.descriptor_binding_uniform_buffer_update_after_bind,
+        supported_1_2.descriptorBindingUniformBufferUpdateAfterBind);
+    features_1_2.descriptorBindingPartiallyBound = enable(
+        enabled_features.vulkan_1_2.descriptor_binding_partially_bound, supported_1_2.descriptorBindingPartiallyBound);
+    features_1_2.descriptorBindingVariableDescriptorCount = enable(
+        enabled_features.vulkan_1_2.descriptor_binding_variable_descriptor_count,
+        supported_1_2.descriptorBindingVariableDescriptorCount);
+    features_1_2.hostQueryReset = enable(enabled_features.vulkan_1_2.host_query_reset, supported_1_2.hostQueryReset);
+    features_1_2.scalarBlockLayout =
+        enable(enabled_features.vulkan_1_2.scalar_block_layout, supported_1_2.scalarBlockLayout);
+
+    VkPhysicalDeviceVulkan13Features features_1_3{};
+    features_1_3.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES;
+    features_1_3.pNext = &features_1_2;
+    features_1_3.dynamicRendering =
+        enable(enabled_features.vulkan_1_3.dynamic_rendering, supported_1_3.dynamicRendering);
+    features_1_3.synchronization2 =
+        enable(enabled_features.vulkan_1_3.synchronization2, supported_1_3.synchronization2);
+    features_1_3.maintenance4 = enable(enabled_features.vulkan_1_3.maintenance4, supported_1_3.maintenance4);
+
+    m_device = vulkan::device{app.context(), m_physical_device, layer_names, extension_names, queues, features,
+        &features_1_3};
     for(std::uint32_t i{}; i < std::size(m_queue_families); ++i)
     {
         m_device->vkGetDeviceQueue(m_device, m_queue_families[i], 0, &m_queues[i]);

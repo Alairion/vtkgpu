@@ -70,6 +70,21 @@ void buffer::unmap() noexcept
     m_memory.unmap();
 }
 
+std::uint64_t buffer::device_address() const noexcept
+{
+#ifdef VK_VERSION_1_2
+    const auto context{m_buffer.context()};
+
+    VkBufferDeviceAddressInfo info{};
+    info.sType = VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO;
+    info.buffer = m_buffer;
+
+    return context->vkGetBufferDeviceAddress(context.device, &info);
+#else
+    std::terminate();
+#endif
+}
+
 void set_object_name(device& dev, const buffer& object, const std::string& name)
 {
     if(!dev->vkSetDebugUtilsObjectNameEXT)

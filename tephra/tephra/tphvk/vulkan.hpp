@@ -300,7 +300,8 @@ public:
     device();
     explicit device(const instance_context& instance, VkPhysicalDevice physical_device,
         std::span<const char* const> layers, std::span<const char* const> extensions,
-        std::span<const VkDeviceQueueCreateInfo> queues, const VkPhysicalDeviceFeatures& features);
+        std::span<const VkDeviceQueueCreateInfo> queues, const VkPhysicalDeviceFeatures& features,
+        const void* feature_pnext = nullptr);
     explicit device(const instance_context& instance, VkDevice device) noexcept;
 
     ~device();
@@ -965,7 +966,8 @@ class TEPHRA_API descriptor_set_layout
 public:
     constexpr descriptor_set_layout() = default;
     explicit descriptor_set_layout(
-        const device_context& context, std::span<const VkDescriptorSetLayoutBinding> bindings);
+        const device_context& context, std::span<const VkDescriptorSetLayoutBinding> bindings,
+        const void* pnext = nullptr, VkDescriptorSetLayoutCreateFlags flags = 0);
 
     explicit descriptor_set_layout(const device_context& context, VkDescriptorSetLayout descriptor_set_layout) noexcept
     : m_context{context}, m_descriptor_set_layout{descriptor_set_layout}
@@ -1014,7 +1016,8 @@ class TEPHRA_API descriptor_pool
 public:
     constexpr descriptor_pool() = default;
     explicit descriptor_pool(
-        const device_context& context, std::span<const VkDescriptorPoolSize> sizes, std::uint32_t max_sets);
+        const device_context& context, std::span<const VkDescriptorPoolSize> sizes, std::uint32_t max_sets,
+        VkDescriptorPoolCreateFlags flags = 0);
 
     explicit descriptor_pool(const device_context& context, VkDescriptorPool descriptor_pool) noexcept
     : m_context{context}, m_descriptor_pool{descriptor_pool}
@@ -1063,7 +1066,8 @@ class TEPHRA_API descriptor_set
 public:
     constexpr descriptor_set() = default;
     explicit descriptor_set(
-        const device_context& context, VkDescriptorPool descriptor_pool, VkDescriptorSetLayout descriptor_set_layout);
+        const device_context& context, VkDescriptorPool descriptor_pool, VkDescriptorSetLayout descriptor_set_layout,
+        const void* pnext = nullptr);
 
     explicit descriptor_set(const device_context& context, VkDescriptorSet descriptor_set) noexcept
     : m_context{context}, m_descriptor_set{descriptor_set}

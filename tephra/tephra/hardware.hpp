@@ -57,6 +57,34 @@ struct physical_device_properties
     std::array<std::uint8_t, 16> uuid{};
 };
 
+struct physical_device_features_1_2
+{
+    bool timeline_semaphore{};
+    bool buffer_device_address{};
+    bool draw_indirect_count{};
+    bool descriptor_indexing{};
+    bool shader_uniform_buffer_array_non_uniform_indexing{};
+    bool shader_sampled_image_array_non_uniform_indexing{};
+    bool shader_storage_buffer_array_non_uniform_indexing{};
+    bool shader_storage_image_array_non_uniform_indexing{};
+    bool runtime_descriptor_array{};
+    bool descriptor_binding_sampled_image_update_after_bind{};
+    bool descriptor_binding_storage_image_update_after_bind{};
+    bool descriptor_binding_storage_buffer_update_after_bind{};
+    bool descriptor_binding_uniform_buffer_update_after_bind{};
+    bool descriptor_binding_partially_bound{};
+    bool descriptor_binding_variable_descriptor_count{};
+    bool host_query_reset{};
+    bool scalar_block_layout{};
+};
+
+struct physical_device_features_1_3
+{
+    bool dynamic_rendering{};
+    bool synchronization2{};
+    bool maintenance4{};
+};
+
 struct physical_device_features
 {
     bool robust_buffer_access{};
@@ -102,6 +130,9 @@ struct physical_device_features
     bool shader_resource_min_lod{};
     bool variable_multisample_rate{};
     bool inherited_queries{};
+
+    physical_device_features_1_2 vulkan_1_2{};
+    physical_device_features_1_3 vulkan_1_3{};
 };
 
 struct physical_device_limits

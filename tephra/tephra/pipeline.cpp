@@ -182,19 +182,17 @@ void set_object_name(device& dev, const pipeline_cache& object, const std::strin
     vulkan::check(dev->vkSetDebugUtilsObjectNameEXT(underlying_cast<VkDevice>(dev), &info));
 }
 
-pipeline::pipeline(device& dev, render_pass& rpass, const graphics_pipeline_info& info, const pipeline_layout& layout,
-    optional_ref<pipeline_cache> cache, optional_ref<pipeline> parent)
-: pipeline{dev, rpass, 0, info, layout, cache, parent}
+namespace
 {
-}
 
-pipeline::pipeline(device& dev, render_pass& rpass, std::uint32_t subpass, const graphics_pipeline_info& info,
-    const pipeline_layout& layout, optional_ref<pipeline_cache> cache, optional_ref<pipeline> parent)
-: m_type{pipeline_type::graphics}
+vulkan::pipeline create_graphics_pipeline(device& dev, VkRenderPass native_render_pass, std::uint32_t subpass,
+    const graphics_pipeline_info& info, const pipeline_layout& layout, optional_ref<pipeline_cache> cache,
+    VkPipeline parent_pipeline, const void* pnext)
 {
     VkGraphicsPipelineCreateInfo create_info{};
     create_info.sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO;
     create_info.flags = static_cast<VkPipelineCreateFlags>(info.options);
+    create_info.pNext = pnext;
 
     stack_memory_pool<1024 / 2> pool{};
 
@@ -349,18 +347,51 @@ pipeline::pipeline(device& dev, render_pass& rpass, std::uint32_t subpass, const
     create_info.pDynamicState = &dynamic_state;
 
     create_info.layout = underlying_cast<VkPipelineLayout>(layout);
-    create_info.renderPass = underlying_cast<VkRenderPass>(rpass);
+    create_info.renderPass = native_render_pass;
     create_info.subpass = subpass;
 
-    if(parent.has_value())
+    if(parent_pipeline != VK_NULL_HANDLE)
     {
         create_info.flags |= VK_PIPELINE_CREATE_DERIVATIVE_BIT;
-        create_info.basePipelineHandle = parent->m_pipeline;
+        create_info.basePipelineHandle = parent_pipeline;
     }
 
     VkPipelineCache native_cache{cache.has_value() ? underlying_cast<VkPipelineCache>(*cache) : VkPipelineCache{}};
 
-    m_pipeline = vulkan::pipeline{dev.context(), create_info, native_cache};
+    return vulkan::pipeline{dev.context(), create_info, native_cache};
+}
+
+}
+
+pipeline::pipeline(device& dev, render_pass& rpass, const graphics_pipeline_info& info, const pipeline_layout& layout,
+    optional_ref<pipeline_cache> cache, optional_ref<pipeline> parent)
+: pipeline{dev, rpass, 0, info, layout, cache, parent}
+{
+}
+
+pipeline::pipeline(device& dev, render_pass& rpass, std::uint32_t subpass, const graphics_pipeline_info& info,
+    const pipeline_layout& layout, optional_ref<pipeline_cache> cache, optional_ref<pipeline> parent)
+: m_type{pipeline_type::graphics}
+{
+    m_pipeline = create_graphics_pipeline(dev, underlying_cast<VkRenderPass>(rpass), subpass, info, layout, cache,
+        parent.has_value() ? underlying_cast<VkPipeline>(*parent) : VK_NULL_HANDLE, nullptr);
+}
+
+pipeline::pipeline(device& dev, const graphics_pipeline_info& info, const pipeline_layout& layout,
+    optional_ref<pipeline_cache> cache, optional_ref<pipeline> parent)
+: m_type{pipeline_type::graphics}
+{
+    VkPipelineRenderingCreateInfo rendering{};
+    rendering.sType = VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO;
+    rendering.viewMask = info.rendering.view_mask;
+    rendering.colorAttachmentCount = static_cast<std::uint32_t>(std::size(info.rendering.color_formats));
+    rendering.pColorAttachmentFormats =
+        reinterpret_cast<const VkFormat*>(std::data(info.rendering.color_formats));
+    rendering.depthAttachmentFormat = static_cast<VkFormat>(info.rendering.depth_format);
+    rendering.stencilAttachmentFormat = static_cast<VkFormat>(info.rendering.stencil_format);
+
+    m_pipeline = create_graphics_pipeline(dev, VK_NULL_HANDLE, 0, info, layout, cache,
+        parent.has_value() ? underlying_cast<VkPipeline>(*parent) : VK_NULL_HANDLE, &rendering);
 }
 
 pipeline::pipeline(device& dev, const compute_pipeline_info& info, const pipeline_layout& layout,

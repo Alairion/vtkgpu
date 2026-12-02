@@ -40,7 +40,7 @@ class TEPHRA_API semaphore
 
 public:
     constexpr semaphore() = default;
-    explicit semaphore(device& dev);
+    explicit semaphore(device& dev, std::uint64_t initial_value = 0);
 
     explicit semaphore(vulkan::semaphore semaphr) noexcept: m_semaphore{std::move(semaphr)}
     {
@@ -52,12 +52,43 @@ public:
     semaphore(semaphore&& other) noexcept = default;
     semaphore& operator=(semaphore&& other) noexcept = default;
 
+    std::uint64_t value() const;
+
+    void wait(std::uint64_t value) const;
+
+    bool try_wait(std::uint64_t value) const
+    {
+        return wait_impl(value, 0);
+    }
+
+    template<typename Rep, typename Period>
+    bool wait_for(std::uint64_t value, const std::chrono::duration<Rep, Period>& timeout) const
+    {
+        return wait_impl(value, std::chrono::duration_cast<std::chrono::nanoseconds>(timeout).count());
+    }
+
+    template<typename Clock, typename Duration>
+    bool wait_until(std::uint64_t value, const std::chrono::time_point<Clock, Duration>& time) const
+    {
+        const auto current_time{Clock::now()};
+        if(time < current_time)
+        {
+            return try_wait(value);
+        }
+
+        return wait_impl(value, std::chrono::duration_cast<std::chrono::nanoseconds>(time - current_time).count());
+    }
+
+    void signal(std::uint64_t value);
+
     vulkan::device_context context() const noexcept
     {
         return m_semaphore.context();
     }
 
 private:
+    bool wait_impl(std::uint64_t value, std::uint64_t nanoseconds) const;
+
     vulkan::semaphore m_semaphore{};
 };
 

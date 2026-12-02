@@ -279,6 +279,14 @@ enum class pipeline_options : std::uint32_t
     allow_derivatives = VK_PIPELINE_CREATE_ALLOW_DERIVATIVES_BIT,
 };
 
+struct pipeline_rendering_info
+{
+    std::vector<image_format> color_formats{};
+    image_format depth_format{image_format::undefined};
+    image_format stencil_format{image_format::undefined};
+    std::uint32_t view_mask{};
+};
+
 struct graphics_pipeline_info
 {
     pipeline_options options{};
@@ -292,6 +300,8 @@ struct graphics_pipeline_info
     pipeline_depth_stencil depth_stencil{};
     pipeline_color_blend color_blend{};
     std::vector<dynamic_state> dynamic_states{};
+    pipeline_rendering_info rendering{};
+    bool use_dynamic_rendering{};
 };
 
 struct compute_pipeline_info
@@ -309,6 +319,7 @@ public:
     constexpr pipeline() = default;
     explicit pipeline(device& dev, render_pass& rpass, const graphics_pipeline_info& info, const pipeline_layout& layout, optional_ref<pipeline_cache> cache = nullref, optional_ref<pipeline> parent = nullref);
     explicit pipeline(device& dev, render_pass& rpass, std::uint32_t subpass, const graphics_pipeline_info& info, const pipeline_layout& layout, optional_ref<pipeline_cache> cache = nullref, optional_ref<pipeline> parent = nullref);
+    explicit pipeline(device& dev, const graphics_pipeline_info& info, const pipeline_layout& layout, optional_ref<pipeline_cache> cache = nullref, optional_ref<pipeline> parent = nullref);
     explicit pipeline(device& dev, const compute_pipeline_info& info, const pipeline_layout& layout, optional_ref<pipeline_cache> cache = nullref, optional_ref<pipeline> parent = nullref);
 
     explicit pipeline(vulkan::pipeline pipeline) noexcept

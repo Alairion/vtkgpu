@@ -46,7 +46,8 @@ enum class buffer_usage : std::uint32_t
     storage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT,
     index = VK_BUFFER_USAGE_INDEX_BUFFER_BIT,
     vertex = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,
-    indirect = VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT
+    indirect = VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT,
+    shader_device_address = VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT
 };
 
 enum class buffer_memory_hints : std::uint32_t
@@ -79,6 +80,8 @@ public:
     std::uint8_t* map();
     const std::uint8_t* map() const;
     void unmap() noexcept;
+
+    std::uint64_t device_address() const noexcept;
 
     vulkan::device_context context() const noexcept
     {

@@ -233,6 +233,8 @@ enum class shader_stage : std::uint32_t
     geometry = VK_SHADER_STAGE_GEOMETRY_BIT,
     fragment = VK_SHADER_STAGE_FRAGMENT_BIT,
     compute = VK_SHADER_STAGE_COMPUTE_BIT,
+    task = VK_SHADER_STAGE_TASK_BIT_EXT,
+    mesh = VK_SHADER_STAGE_MESH_BIT_EXT,
 };
 
 enum class pipeline_stage : std::uint32_t

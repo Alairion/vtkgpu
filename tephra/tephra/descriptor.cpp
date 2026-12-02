@@ -34,12 +34,16 @@ using namespace tph::vulkan::functions;
 namespace tph
 {
 
-descriptor_set_layout::descriptor_set_layout(device& dev, std::span<const descriptor_set_layout_binding> bindings)
+descriptor_set_layout::descriptor_set_layout(device& dev, std::span<const descriptor_set_layout_binding> bindings,
+    descriptor_set_layout_create_flags flags)
 {
     stack_memory_pool<1024 * 2> pool{};
 
     auto native_bindings{make_stack_vector<VkDescriptorSetLayoutBinding>(pool)};
     native_bindings.reserve(std::size(bindings));
+
+    std::vector<VkDescriptorBindingFlags> binding_flags{};
+    binding_flags.reserve(std::size(bindings));
 
     for(auto&& binding : bindings)
     {
@@ -50,9 +54,17 @@ descriptor_set_layout::descriptor_set_layout(device& dev, std::span<const descri
         native_binding.descriptorCount = binding.count;
 
         native_bindings.emplace_back(native_binding);
+        binding_flags.emplace_back(static_cast<VkDescriptorBindingFlags>(binding.flags));
     }
 
-    m_layout = vulkan::descriptor_set_layout{dev.context(), native_bindings};
+    VkDescriptorSetLayoutBindingFlagsCreateInfo binding_flags_info{};
+    binding_flags_info.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_BINDING_FLAGS_CREATE_INFO;
+    binding_flags_info.bindingCount = static_cast<std::uint32_t>(std::size(binding_flags));
+    binding_flags_info.pBindingFlags = std::data(binding_flags);
+
+    m_layout = vulkan::descriptor_set_layout{dev.context(), native_bindings,
+        std::empty(binding_flags) ? nullptr : &binding_flags_info,
+        static_cast<VkDescriptorSetLayoutCreateFlags>(flags)};
 }
 
 void set_object_name(device& dev, const descriptor_set_layout& object, const std::string& name)
@@ -72,7 +84,8 @@ void set_object_name(device& dev, const descriptor_set_layout& object, const std
 }
 
 descriptor_pool::descriptor_pool(
-    device& dev, std::span<const descriptor_pool_size> sizes, std::optional<std::uint32_t> max_sets)
+    device& dev, std::span<const descriptor_pool_size> sizes, std::optional<std::uint32_t> max_sets,
+    descriptor_pool_create_flags flags)
 {
     stack_memory_pool<1024> pool{};
 
@@ -97,7 +110,8 @@ descriptor_pool::descriptor_pool(
         max_sets = total_size;
     }
 
-    m_descriptor_pool = vulkan::descriptor_pool{dev.context(), native_sizes, *max_sets};
+    m_descriptor_pool = vulkan::descriptor_pool{
+        dev.context(), native_sizes, *max_sets, static_cast<VkDescriptorPoolCreateFlags>(flags)};
 }
 
 void set_object_name(device& dev, const descriptor_pool& object, const std::string& name)
@@ -116,9 +130,23 @@ void set_object_name(device& dev, const descriptor_pool& object, const std::stri
     vulkan::check(dev->vkSetDebugUtilsObjectNameEXT(underlying_cast<VkDevice>(dev), &info));
 }
 
-descriptor_set::descriptor_set(device& dev, descriptor_pool& pool, descriptor_set_layout& layout)
-: m_descriptor_set{
-      dev.context(), underlying_cast<VkDescriptorPool>(pool), underlying_cast<VkDescriptorSetLayout>(layout)}
+descriptor_set::descriptor_set(
+    device& dev, descriptor_pool& pool, descriptor_set_layout& layout, std::uint32_t variable_descriptor_count)
+: m_descriptor_set{dev.context(), underlying_cast<VkDescriptorPool>(pool), underlying_cast<VkDescriptorSetLayout>(layout),
+      [&variable_descriptor_count]() -> const void*
+      {
+          if(variable_descriptor_count == 0)
+          {
+              return nullptr;
+          }
+
+          static thread_local VkDescriptorSetVariableDescriptorCountAllocateInfo info{};
+          info = VkDescriptorSetVariableDescriptorCountAllocateInfo{};
+          info.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_VARIABLE_DESCRIPTOR_COUNT_ALLOCATE_INFO;
+          info.descriptorSetCount = 1;
+          info.pDescriptorCounts = &variable_descriptor_count;
+          return &info;
+      }()}
 {
 }
 

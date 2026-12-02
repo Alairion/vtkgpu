@@ -70,6 +70,23 @@ VkClearColorValue to_vk_clear_color(const clear_color_value& color)
     }
 }
 
+VkClearValue to_vk_clear_value(const clear_value_t& value)
+{
+    VkClearValue output{};
+
+    if(std::holds_alternative<clear_color_value>(value))
+    {
+        output.color = to_vk_clear_color(std::get<clear_color_value>(value));
+    }
+    else
+    {
+        const auto depth_stencil{std::get<clear_depth_stencil_value>(value)};
+        output.depthStencil = VkClearDepthStencilValue{depth_stencil.depth, depth_stencil.stencil};
+    }
+
+    return output;
+}
+
 }
 
 command_pool::command_pool(device& dev, command_pool_options options): command_pool{dev, queue::generic, options}
@@ -740,6 +757,58 @@ void end_render_pass(command_buffer& cmdbuf) noexcept
     cmdbuf.context()->vkCmdEndRenderPass(underlying_cast<VkCommandBuffer>(cmdbuf));
 }
 
+void begin_rendering(command_buffer& cmdbuf, const rendering_info& info) noexcept
+{
+    const auto make_attachment = [](const rendering_attachment_info& attachment)
+    {
+        VkRenderingAttachmentInfo output{};
+        output.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
+        output.imageView = underlying_cast<VkImageView>(attachment.view.get());
+        output.imageLayout = static_cast<VkImageLayout>(attachment.layout);
+        output.loadOp = static_cast<VkAttachmentLoadOp>(attachment.load_op);
+        output.storeOp = static_cast<VkAttachmentStoreOp>(attachment.store_op);
+        output.clearValue = to_vk_clear_value(attachment.clear_value);
+        return output;
+    };
+
+    std::vector<VkRenderingAttachmentInfo> color_attachments{};
+    color_attachments.reserve(std::size(info.color_attachments));
+    for(const auto& attachment : info.color_attachments)
+    {
+        color_attachments.emplace_back(make_attachment(attachment));
+    }
+
+    std::optional<VkRenderingAttachmentInfo> depth_attachment{};
+    if(info.depth_attachment)
+    {
+        depth_attachment = make_attachment(*info.depth_attachment);
+    }
+
+    std::optional<VkRenderingAttachmentInfo> stencil_attachment{};
+    if(info.stencil_attachment)
+    {
+        stencil_attachment = make_attachment(*info.stencil_attachment);
+    }
+
+    VkRenderingInfo native_info{};
+    native_info.sType = VK_STRUCTURE_TYPE_RENDERING_INFO;
+    native_info.renderArea.offset = VkOffset2D{info.render_area.x, info.render_area.y};
+    native_info.renderArea.extent = VkExtent2D{info.render_area.width, info.render_area.height};
+    native_info.layerCount = info.layer_count;
+    native_info.viewMask = info.view_mask;
+    native_info.colorAttachmentCount = static_cast<std::uint32_t>(std::size(color_attachments));
+    native_info.pColorAttachments = std::data(color_attachments);
+    native_info.pDepthAttachment = depth_attachment ? &*depth_attachment : nullptr;
+    native_info.pStencilAttachment = stencil_attachment ? &*stencil_attachment : nullptr;
+
+    cmdbuf.context()->vkCmdBeginRendering(underlying_cast<VkCommandBuffer>(cmdbuf), &native_info);
+}
+
+void end_rendering(command_buffer& cmdbuf) noexcept
+{
+    cmdbuf.context()->vkCmdEndRendering(underlying_cast<VkCommandBuffer>(cmdbuf));
+}
+
 void bind_pipeline(command_buffer& cmdbuf, pipeline& pipeline) noexcept
 {
     cmdbuf.context()->vkCmdBindPipeline(underlying_cast<VkCommandBuffer>(cmdbuf),
@@ -782,6 +851,56 @@ void bind_descriptor_set(command_buffer& cmdbuf, std::uint32_t index, std::span<
     cmdbuf.context()->vkCmdBindDescriptorSets(underlying_cast<VkCommandBuffer>(cmdbuf),
         static_cast<VkPipelineBindPoint>(bind_point), underlying_cast<VkPipelineLayout>(layout), index,
         static_cast<std::uint32_t>(std::size(native_sets)), std::data(native_sets), 0, nullptr);
+}
+
+void push_descriptor_set(command_buffer& cmdbuf, std::uint32_t index, std::span<const descriptor_push> writes,
+    pipeline_layout& layout, pipeline_type bind_point) noexcept
+{
+    std::vector<VkWriteDescriptorSet> native_writes{};
+    native_writes.reserve(std::size(writes));
+    std::vector<VkDescriptorBufferInfo> buffer_infos(std::size(writes));
+    std::vector<VkDescriptorImageInfo> image_infos(std::size(writes));
+
+    for(std::size_t i{}; i < std::size(writes); ++i)
+    {
+        const descriptor_push& write{writes[i]};
+
+        VkWriteDescriptorSet native_write{};
+        native_write.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+        native_write.dstBinding = write.binding;
+        native_write.dstArrayElement = write.array_index;
+        native_write.descriptorCount = 1;
+        native_write.descriptorType = static_cast<VkDescriptorType>(write.type);
+
+        if(std::holds_alternative<descriptor_buffer_info>(write.info))
+        {
+            const auto& buffer_info{std::get<descriptor_buffer_info>(write.info)};
+            buffer_infos[i].buffer = underlying_cast<VkBuffer>(buffer_info.buffer.get());
+            buffer_infos[i].offset = buffer_info.offset;
+            buffer_infos[i].range = buffer_info.size;
+            native_write.pBufferInfo = &buffer_infos[i];
+        }
+        else if(std::holds_alternative<descriptor_image_info>(write.info))
+        {
+            const auto& image_info{std::get<descriptor_image_info>(write.info)};
+            image_infos[i].sampler =
+                image_info.sampler ? underlying_cast<VkSampler>(*image_info.sampler) : VkSampler{};
+            image_infos[i].imageView =
+                image_info.image_view ? underlying_cast<VkImageView>(*image_info.image_view) : VkImageView{};
+            image_infos[i].imageLayout = static_cast<VkImageLayout>(image_info.layout);
+            native_write.pImageInfo = &image_infos[i];
+        }
+
+        native_writes.emplace_back(native_write);
+    }
+
+#ifdef VK_KHR_push_descriptor
+    cmdbuf.context()->vkCmdPushDescriptorSetKHR(underlying_cast<VkCommandBuffer>(cmdbuf),
+        static_cast<VkPipelineBindPoint>(bind_point), underlying_cast<VkPipelineLayout>(layout), index,
+        static_cast<std::uint32_t>(std::size(native_writes)), std::data(native_writes));
+#else
+    std::terminate();
+#endif
 }
 
 void reset_event(command_buffer& cmdbuf, event& evt, pipeline_stage stage) noexcept
@@ -1068,6 +1187,28 @@ void draw_indexed_indirect_count(command_buffer& cmdbuf, buffer& buf, std::uint6
 #ifdef VK_VERSION_1_2
     cmdbuf.context()->vkCmdDrawIndexedIndirectCount(underlying_cast<VkCommandBuffer>(cmdbuf),
         underlying_cast<VkBuffer>(buf), offset, underlying_cast<VkBuffer>(count_buf), count_offset, draw_count, stride);
+#else
+    std::terminate();
+#endif
+}
+
+void draw_mesh_tasks(
+    command_buffer& cmdbuf, std::uint32_t group_count_x, std::uint32_t group_count_y, std::uint32_t group_count_z) noexcept
+{
+#ifdef VK_EXT_mesh_shader
+    cmdbuf.context()->vkCmdDrawMeshTasksEXT(
+        underlying_cast<VkCommandBuffer>(cmdbuf), group_count_x, group_count_y, group_count_z);
+#else
+    std::terminate();
+#endif
+}
+
+void draw_mesh_tasks_indirect(
+    command_buffer& cmdbuf, buffer& buf, std::uint64_t offset, std::uint32_t draw_count, std::uint32_t stride) noexcept
+{
+#ifdef VK_EXT_mesh_shader
+    cmdbuf.context()->vkCmdDrawMeshTasksIndirectEXT(
+        underlying_cast<VkCommandBuffer>(cmdbuf), underlying_cast<VkBuffer>(buf), offset, draw_count, stride);
 #else
     std::terminate();
 #endif
@@ -1474,6 +1615,82 @@ void submit(device& dev, queue queue, std::span<const submit_info> submits, opti
 
     vulkan::check(dev->vkQueueSubmit(underlying_cast<VkQueue>(dev, queue),
         static_cast<std::uint32_t>(std::size(native_submits)), std::data(native_submits), native_fence));
+}
+
+void submit2(device& dev, const submit_info& info)
+{
+    submit2(dev, queue::generic, info);
+}
+
+void submit2(device& dev, queue queue, const submit_info& info)
+{
+    assert(std::size(info.wait_semaphores) == std::size(info.wait_stages) &&
+           "tph::submit_info::wait_semaphores and tph::submit_info::wait_stages must have the same size.");
+
+    std::vector<VkSemaphoreSubmitInfo> wait_semaphores{};
+    wait_semaphores.reserve(std::size(info.wait_semaphores));
+    for(std::size_t i{}; i < std::size(info.wait_semaphores); ++i)
+    {
+        VkSemaphoreSubmitInfo submit_info{};
+        submit_info.sType = VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO;
+        submit_info.semaphore = underlying_cast<VkSemaphore>(info.wait_semaphores[i].get());
+        submit_info.value = i < std::size(info.wait_values) ? info.wait_values[i] : 0;
+        submit_info.stageMask = static_cast<VkPipelineStageFlags2>(info.wait_stages[i]);
+        wait_semaphores.emplace_back(submit_info);
+    }
+
+    std::vector<VkCommandBufferSubmitInfo> command_buffers{};
+    command_buffers.reserve(std::size(info.command_buffers));
+    for(const command_buffer& cmdbuf : info.command_buffers)
+    {
+        VkCommandBufferSubmitInfo submit_info{};
+        submit_info.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO;
+        submit_info.commandBuffer = underlying_cast<VkCommandBuffer>(cmdbuf);
+        command_buffers.emplace_back(submit_info);
+    }
+
+    std::vector<VkSemaphoreSubmitInfo> signal_semaphores{};
+    signal_semaphores.reserve(std::size(info.signal_semaphores));
+    for(std::size_t i{}; i < std::size(info.signal_semaphores); ++i)
+    {
+        VkSemaphoreSubmitInfo submit_info{};
+        submit_info.sType = VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO;
+        submit_info.semaphore = underlying_cast<VkSemaphore>(info.signal_semaphores[i].get());
+        submit_info.value = i < std::size(info.signal_values) ? info.signal_values[i] : 0;
+        submit_info.stageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
+        signal_semaphores.emplace_back(submit_info);
+    }
+
+    VkSubmitInfo2 native_submit{};
+    native_submit.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO_2;
+    native_submit.waitSemaphoreInfoCount = static_cast<std::uint32_t>(std::size(wait_semaphores));
+    native_submit.pWaitSemaphoreInfos = std::data(wait_semaphores);
+    native_submit.commandBufferInfoCount = static_cast<std::uint32_t>(std::size(command_buffers));
+    native_submit.pCommandBufferInfos = std::data(command_buffers);
+    native_submit.signalSemaphoreInfoCount = static_cast<std::uint32_t>(std::size(signal_semaphores));
+    native_submit.pSignalSemaphoreInfos = std::data(signal_semaphores);
+
+    vulkan::check(
+        dev->vkQueueSubmit2(underlying_cast<VkQueue>(dev, queue), 1, &native_submit, VK_NULL_HANDLE));
+}
+
+void pipeline_barrier2(command_buffer& cmdbuf, pipeline_stage src_stage, resource_access src_access,
+    pipeline_stage dest_stage, resource_access dest_access, dependency_flags flags) noexcept
+{
+    VkMemoryBarrier2 memory_barrier{};
+    memory_barrier.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER_2;
+    memory_barrier.srcStageMask = static_cast<VkPipelineStageFlags2>(src_stage);
+    memory_barrier.srcAccessMask = static_cast<VkAccessFlags2>(src_access);
+    memory_barrier.dstStageMask = static_cast<VkPipelineStageFlags2>(dest_stage);
+    memory_barrier.dstAccessMask = static_cast<VkAccessFlags2>(dest_access);
+
+    VkDependencyInfo dependency_info{};
+    dependency_info.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO;
+    dependency_info.dependencyFlags = static_cast<VkDependencyFlags>(flags);
+    dependency_info.memoryBarrierCount = 1;
+    dependency_info.pMemoryBarriers = &memory_barrier;
+
+    cmdbuf.context()->vkCmdPipelineBarrier2(underlying_cast<VkCommandBuffer>(cmdbuf), &dependency_info);
 }
 
 }

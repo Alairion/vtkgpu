@@ -58,6 +58,8 @@ enum class device_layer : std::uint32_t
 enum class device_extension : std::uint32_t
 {
     swapchain,
+    push_descriptor,
+    mesh_shader,
 };
 
 class TEPHRA_API device

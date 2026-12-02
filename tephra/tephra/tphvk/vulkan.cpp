@@ -94,10 +94,11 @@ device::device() = default;
 
 device::device(const instance_context& instance, VkPhysicalDevice physical_device, std::span<const char* const> layers,
     std::span<const char* const> extensions, std::span<const VkDeviceQueueCreateInfo> queues,
-    const VkPhysicalDeviceFeatures& features)
+    const VkPhysicalDeviceFeatures& features, const void* feature_pnext)
 {
     VkDeviceCreateInfo create_info{};
     create_info.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
+    create_info.pNext = feature_pnext;
     create_info.enabledLayerCount = static_cast<std::uint32_t>(std::size(layers));
     create_info.ppEnabledLayerNames = std::data(layers);
     create_info.enabledExtensionCount = static_cast<std::uint32_t>(std::size(extensions));
@@ -398,12 +399,14 @@ command_buffer::~command_buffer()
 }
 
 
-descriptor_set_layout::descriptor_set_layout(
-    const device_context& context, std::span<const VkDescriptorSetLayoutBinding> bindings)
+descriptor_set_layout::descriptor_set_layout(const device_context& context,
+    std::span<const VkDescriptorSetLayoutBinding> bindings, const void* pnext, VkDescriptorSetLayoutCreateFlags flags)
 : m_context{context}
 {
     VkDescriptorSetLayoutCreateInfo create_info{};
     create_info.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
+    create_info.pNext = pnext;
+    create_info.flags = flags;
     create_info.bindingCount = static_cast<std::uint32_t>(std::size(bindings));
     create_info.pBindings = std::data(bindings);
 
@@ -420,12 +423,13 @@ descriptor_set_layout::~descriptor_set_layout()
 }
 
 
-descriptor_pool::descriptor_pool(
-    const device_context& context, std::span<const VkDescriptorPoolSize> sizes, std::uint32_t max_sets)
+descriptor_pool::descriptor_pool(const device_context& context, std::span<const VkDescriptorPoolSize> sizes,
+    std::uint32_t max_sets, VkDescriptorPoolCreateFlags flags)
 : m_context{context}
 {
     VkDescriptorPoolCreateInfo create_info{};
     create_info.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
+    create_info.flags = flags;
     create_info.poolSizeCount = static_cast<std::uint32_t>(std::size(sizes));
     create_info.pPoolSizes = std::data(sizes);
     create_info.maxSets = max_sets;
@@ -442,12 +446,13 @@ descriptor_pool::~descriptor_pool()
 }
 
 
-descriptor_set::descriptor_set(
-    const device_context& context, VkDescriptorPool descriptor_pool, VkDescriptorSetLayout descriptor_set_layout)
+descriptor_set::descriptor_set(const device_context& context, VkDescriptorPool descriptor_pool,
+    VkDescriptorSetLayout descriptor_set_layout, const void* pnext)
 : m_context{context}
 {
     VkDescriptorSetAllocateInfo allocator_info{};
     allocator_info.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
+    allocator_info.pNext = pnext;
     allocator_info.descriptorPool = descriptor_pool;
     allocator_info.descriptorSetCount = 1;
     allocator_info.pSetLayouts = &descriptor_set_layout;

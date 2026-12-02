@@ -40,12 +40,36 @@ class image;
 class image_view;
 class sampler;
 
+enum class descriptor_binding_flags : std::uint32_t
+{
+    none = 0,
+    update_after_bind = VK_DESCRIPTOR_BINDING_UPDATE_AFTER_BIND_BIT,
+    update_unused_while_pending = VK_DESCRIPTOR_BINDING_UPDATE_UNUSED_WHILE_PENDING_BIT,
+    partially_bound = VK_DESCRIPTOR_BINDING_PARTIALLY_BOUND_BIT,
+    variable_descriptor_count = VK_DESCRIPTOR_BINDING_VARIABLE_DESCRIPTOR_COUNT_BIT,
+};
+
+enum class descriptor_set_layout_create_flags : std::uint32_t
+{
+    none = 0,
+    update_after_bind_pool = VK_DESCRIPTOR_SET_LAYOUT_CREATE_UPDATE_AFTER_BIND_POOL_BIT,
+    push_descriptor = VK_DESCRIPTOR_SET_LAYOUT_CREATE_PUSH_DESCRIPTOR_BIT_KHR,
+};
+
+enum class descriptor_pool_create_flags : std::uint32_t
+{
+    none = 0,
+    free_descriptor_set = VK_DESCRIPTOR_POOL_CREATE_FREE_DESCRIPTOR_SET_BIT,
+    update_after_bind = VK_DESCRIPTOR_POOL_CREATE_UPDATE_AFTER_BIND_BIT,
+};
+
 struct descriptor_set_layout_binding
 {
     shader_stage stages{};
     std::uint32_t binding{};
     descriptor_type type{};
     std::uint32_t count{1};
+    descriptor_binding_flags flags{descriptor_binding_flags::none};
 };
 
 class TEPHRA_API descriptor_set_layout
@@ -54,7 +78,8 @@ class TEPHRA_API descriptor_set_layout
 
 public:
     constexpr descriptor_set_layout() = default;
-    explicit descriptor_set_layout(device& dev, std::span<const descriptor_set_layout_binding> bindings);
+    explicit descriptor_set_layout(device& dev, std::span<const descriptor_set_layout_binding> bindings,
+        descriptor_set_layout_create_flags flags = descriptor_set_layout_create_flags::none);
 
     explicit descriptor_set_layout(vulkan::descriptor_set_layout layout) noexcept: m_layout{std::move(layout)}
     {
@@ -94,8 +119,9 @@ class TEPHRA_API descriptor_pool
 
 public:
     constexpr descriptor_pool() = default;
-    explicit descriptor_pool(
-        device& dev, std::span<const descriptor_pool_size> sizes, std::optional<std::uint32_t> max_sets = std::nullopt);
+    explicit descriptor_pool(device& dev, std::span<const descriptor_pool_size> sizes,
+        std::optional<std::uint32_t> max_sets = std::nullopt,
+        descriptor_pool_create_flags flags = descriptor_pool_create_flags::none);
 
     explicit descriptor_pool(vulkan::descriptor_pool descriptor_pool) noexcept
     : m_descriptor_pool{std::move(descriptor_pool)}
@@ -135,7 +161,8 @@ class TEPHRA_API descriptor_set
 
 public:
     constexpr descriptor_set() = default;
-    explicit descriptor_set(device& dev, descriptor_pool& pool, descriptor_set_layout& layout);
+    explicit descriptor_set(device& dev, descriptor_pool& pool, descriptor_set_layout& layout,
+        std::uint32_t variable_descriptor_count = 0);
 
     explicit descriptor_set(vulkan::descriptor_set desc_set) noexcept: m_descriptor_set{std::move(desc_set)}
     {
@@ -193,6 +220,14 @@ struct descriptor_write
     descriptor_info info{};
 };
 
+struct descriptor_push
+{
+    std::uint32_t binding{};
+    std::uint32_t array_index{};
+    descriptor_type type{};
+    descriptor_info info{};
+};
+
 struct descriptor_copy
 {
     std::reference_wrapper<tph::descriptor_set> source_set;
@@ -210,5 +245,9 @@ TEPHRA_API void update_descriptors(
     device& dev, std::span<const descriptor_write> writes, std::span<const descriptor_copy> copies);
 
 }
+
+template<> struct tph::enable_enum_operations<tph::descriptor_binding_flags> {static constexpr bool value{true};};
+template<> struct tph::enable_enum_operations<tph::descriptor_set_layout_create_flags> {static constexpr bool value{true};};
+template<> struct tph::enable_enum_operations<tph::descriptor_pool_create_flags> {static constexpr bool value{true};};
 
 #endif

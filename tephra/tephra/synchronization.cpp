@@ -25,11 +25,55 @@
 #include "tphvk/vulkan_functions.hpp"
 #include "device.hpp"
 
+#include <limits>
+
 namespace tph
 {
 
-semaphore::semaphore(device& dev): m_semaphore{dev.context(), VK_SEMAPHORE_TYPE_TIMELINE, 0}
+semaphore::semaphore(device& dev, std::uint64_t initial_value)
+: m_semaphore{dev.context(), VK_SEMAPHORE_TYPE_TIMELINE, initial_value}
 {
+}
+
+std::uint64_t semaphore::value() const
+{
+    std::uint64_t counter{};
+    vulkan::check(context()->vkGetSemaphoreCounterValue(m_semaphore.device(), m_semaphore, &counter));
+    return counter;
+}
+
+void semaphore::wait(std::uint64_t value) const
+{
+    wait_impl(value, std::numeric_limits<std::uint64_t>::max());
+}
+
+void semaphore::signal(std::uint64_t value)
+{
+    VkSemaphoreSignalInfo info{};
+    info.sType = VK_STRUCTURE_TYPE_SEMAPHORE_SIGNAL_INFO;
+    info.semaphore = m_semaphore;
+    info.value = value;
+
+    vulkan::check(context()->vkSignalSemaphore(m_semaphore.device(), &info));
+}
+
+bool semaphore::wait_impl(std::uint64_t value, std::uint64_t nanoseconds) const
+{
+    const VkSemaphore native_semaphore{m_semaphore};
+
+    VkSemaphoreWaitInfo info{};
+    info.sType = VK_STRUCTURE_TYPE_SEMAPHORE_WAIT_INFO;
+    info.semaphoreCount = 1;
+    info.pSemaphores = &native_semaphore;
+    info.pValues = &value;
+
+    const auto result{context()->vkWaitSemaphores(m_semaphore.device(), &info, nanoseconds)};
+    if(result < 0)
+    {
+        throw vulkan::error{result};
+    }
+
+    return result != VK_TIMEOUT;
 }
 
 void set_object_name(device& dev, const semaphore& object, const std::string& name)

@@ -28,6 +28,7 @@
 #include <span>
 #include <array>
 #include <vector>
+#include <optional>
 
 #include "tphvk/vulkan.hpp"
 
@@ -44,6 +45,7 @@ class semaphore;
 class fence;
 class buffer;
 class image;
+class image_view;
 class descriptor_set;
 class query_pool;
 class event;
@@ -51,6 +53,8 @@ class render_pass;
 class framebuffer;
 class pipeline;
 class pipeline_layout;
+struct descriptor_push;
+struct descriptor_copy;
 
 enum class command_pool_options : std::uint32_t
 {
@@ -315,12 +319,33 @@ struct clear_rect
     uint32_t array_layer_count{1};
 };
 
+struct rendering_attachment_info
+{
+    std::reference_wrapper<image_view> view;
+    image_layout layout{image_layout::color_attachment_optimal};
+    attachment_load_op load_op{attachment_load_op::clear};
+    attachment_store_op store_op{attachment_store_op::store};
+    clear_value_t clear_value{};
+};
+
+struct rendering_info
+{
+    std::vector<rendering_attachment_info> color_attachments{};
+    std::optional<rendering_attachment_info> depth_attachment{};
+    std::optional<rendering_attachment_info> stencil_attachment{};
+    scissor render_area{};
+    std::uint32_t layer_count{1};
+    std::uint32_t view_mask{};
+};
+
 struct submit_info
 {
     std::vector<std::reference_wrapper<semaphore>> wait_semaphores{};
     std::vector<pipeline_stage> wait_stages{};
+    std::vector<std::uint64_t> wait_values{};
     std::vector<std::reference_wrapper<command_buffer>> command_buffers{};
     std::vector<std::reference_wrapper<semaphore>> signal_semaphores{};
+    std::vector<std::uint64_t> signal_values{};
 };
 
 struct mipmap_generation_info
@@ -388,6 +413,9 @@ TEPHRA_API void next_subpass(
     command_buffer& cmdbuf, render_pass_content content = render_pass_content::inlined) noexcept;
 TEPHRA_API void end_render_pass(command_buffer& cmdbuf) noexcept;
 
+TEPHRA_API void begin_rendering(command_buffer& cmdbuf, const rendering_info& info) noexcept;
+TEPHRA_API void end_rendering(command_buffer& cmdbuf) noexcept;
+
 TEPHRA_API void bind_pipeline(command_buffer& cmdbuf, pipeline& pipeline) noexcept;
 TEPHRA_API void bind_vertex_buffer(command_buffer& cmdbuf, buffer& buffer, std::uint64_t offset) noexcept;
 TEPHRA_API void bind_index_buffer(
@@ -396,6 +424,9 @@ TEPHRA_API void bind_descriptor_set(command_buffer& cmdbuf, std::uint32_t index,
     pipeline_layout& layout, pipeline_type bind_point = pipeline_type::graphics) noexcept;
 TEPHRA_API void bind_descriptor_set(command_buffer& cmdbuf, std::uint32_t index, std::span<descriptor_set> sets,
     pipeline_layout& layout, pipeline_type bind_point = pipeline_type::graphics) noexcept;
+TEPHRA_API void push_descriptor_set(command_buffer& cmdbuf, std::uint32_t index,
+    std::span<const descriptor_push> writes, pipeline_layout& layout,
+    pipeline_type bind_point = pipeline_type::graphics) noexcept;
 
 TEPHRA_API void reset_event(command_buffer& cmdbuf, event& evt, pipeline_stage stage) noexcept;
 TEPHRA_API void set_event(command_buffer& cmdbuf, event& evt, pipeline_stage stage) noexcept;
@@ -438,6 +469,11 @@ TEPHRA_API void draw_indirect_count(command_buffer& cmdbuf, buffer& buf, std::ui
 TEPHRA_API void draw_indexed_indirect_count(command_buffer& cmdbuf, buffer& buf, std::uint64_t offset,
     buffer& count_buf, std::uint64_t count_offset, std::uint32_t draw_count, std::uint32_t stride) noexcept;
 
+TEPHRA_API void draw_mesh_tasks(command_buffer& cmdbuf, std::uint32_t group_count_x, std::uint32_t group_count_y,
+    std::uint32_t group_count_z) noexcept;
+TEPHRA_API void draw_mesh_tasks_indirect(
+    command_buffer& cmdbuf, buffer& buf, std::uint64_t offset, std::uint32_t draw_count, std::uint32_t stride) noexcept;
+
 TEPHRA_API void dispatch(command_buffer& cmdbuf, std::uint32_t group_count_x, std::uint32_t group_count_y,
     std::uint32_t group_count_z) noexcept;
 TEPHRA_API void dispatch_indirect(command_buffer& cmdbuf, buffer& buffer, std::uint64_t offset) noexcept;
@@ -472,6 +508,12 @@ TEPHRA_API void submit(device& dev, const submit_info& info, optional_ref<fence>
 TEPHRA_API void submit(device& dev, std::span<const submit_info> submits, optional_ref<fence> fen);
 TEPHRA_API void submit(device& dev, tph::queue queue, const submit_info& info, optional_ref<fence> fen);
 TEPHRA_API void submit(device& dev, tph::queue queue, std::span<const submit_info> submits, optional_ref<fence> fen);
+
+TEPHRA_API void submit2(device& dev, const submit_info& info);
+TEPHRA_API void submit2(device& dev, tph::queue queue, const submit_info& info);
+
+TEPHRA_API void pipeline_barrier2(command_buffer& cmdbuf, pipeline_stage src_stage, resource_access src_access,
+    pipeline_stage dest_stage, resource_access dest_access, dependency_flags flags) noexcept;
 
 }
 
