@@ -1,0 +1,10 @@
+NAME
+  VTKGPU::RHI
+LIBRARY_NAME
+  vtkGPURHI
+SPDX_LICENSE_IDENTIFIER
+  BSD-3-Clause
+SPDX_COPYRIGHT_TEXT
+  Copyright (c) Alexy Pellegrini
+DEPENDS
+  VTK::CommonCore
